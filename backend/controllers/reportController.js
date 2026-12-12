@@ -22,25 +22,43 @@ const getOverdueReport = async (req, res, next) => {
 };
 
 const getMostBorrowedReport = async (req, res, next) => {
+  
+const getMostBorrowedReport = async (req, res, next) => {
   try {
-    const { limit = 10 } = req.query;
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+
+    const limit =
+      Number.isInteger(requestedLimit) &&
+      requestedLimit >= 1 &&
+      requestedLimit <= 100
+        ? requestedLimit
+        : 10;
 
     const [mostBorrowed] = await pool.execute(`
-      SELECT 
-        b.id, b.title, b.author, b.isbn, c.name as category,
-        COUNT(t.id) as borrow_count
+      SELECT
+        b.id,
+        b.title,
+        b.author,
+        b.isbn,
+        c.name AS category,
+        COUNT(t.id) AS borrow_count
       FROM books b
       LEFT JOIN categories c ON b.category_id = c.id
       LEFT JOIN transactions t ON b.id = t.book_id
       GROUP BY b.id, b.title, b.author, b.isbn, c.name
       ORDER BY borrow_count DESC, b.title
-      LIMIT ?
-    `, [parseInt(limit)]);
+      LIMIT ${limit}
+    `);
 
-    res.json({ success: true, data: mostBorrowed });
+    res.json({
+      success: true,
+      data: mostBorrowed
+    });
   } catch (error) {
     next(error);
   }
+};
+
 };
 
 const getTransactionReport = async (req, res, next) => {
