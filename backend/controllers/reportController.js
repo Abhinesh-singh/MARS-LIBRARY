@@ -21,20 +21,28 @@ const getOverdueReport = async (req, res, next) => {
   }
 };
 
-const getMostBorrowedReport = async (req, res, next) => {
+
   
 const getMostBorrowedReport = async (req, res, next) => {
   try {
-    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    // Get and validate limit
+    const rawLimit = req.query.limit;
 
-    const limit =
-      Number.isInteger(requestedLimit) &&
-      requestedLimit >= 1 &&
-      requestedLimit <= 100
-        ? requestedLimit
-        : 10;
+    let limit = 10;
 
-    const [mostBorrowed] = await pool.execute(`
+    if (rawLimit !== undefined) {
+      const parsedLimit = Number(rawLimit);
+
+      if (
+        Number.isSafeInteger(parsedLimit) &&
+        parsedLimit > 0
+      ) {
+        limit = Math.min(parsedLimit, 100);
+      }
+    }
+
+    const [mostBorrowed] = await pool.execute(
+      `
       SELECT
         b.id,
         b.title,
@@ -43,23 +51,35 @@ const getMostBorrowedReport = async (req, res, next) => {
         c.name AS category,
         COUNT(t.id) AS borrow_count
       FROM books b
-      LEFT JOIN categories c ON b.category_id = c.id
-      LEFT JOIN transactions t ON b.id = t.book_id
-      GROUP BY b.id, b.title, b.author, b.isbn, c.name
-      ORDER BY borrow_count DESC, b.title
-      LIMIT ${limit}
-    `);
+      LEFT JOIN categories c
+        ON b.category_id = c.id
+      LEFT JOIN transactions t
+        ON b.id = t.book_id
+      GROUP BY
+        b.id,
+        b.title,
+        b.author,
+        b.isbn,
+        c.name
+      ORDER BY
+        borrow_count DESC,
+        b.title ASC
+      LIMIT ?
+      `,
+      [limit]
+    );
 
     res.json({
       success: true,
       data: mostBorrowed
     });
+
   } catch (error) {
+    console.error("Most Borrowed Books Error:", error);
     next(error);
   }
 };
 
-};
 
 const getTransactionReport = async (req, res, next) => {
   try {
