@@ -23,26 +23,18 @@ const getOverdueReport = async (req, res, next) => {
 
 
   
+
 const getMostBorrowedReport = async (req, res, next) => {
   try {
-    // Get and validate limit
-    const rawLimit = req.query.limit;
+    const rawLimit = req.query.limit ?? "10";
+    const parsedLimit = Number(rawLimit);
 
-    let limit = 10;
+    const limit =
+      Number.isSafeInteger(parsedLimit) && parsedLimit > 0
+        ? Math.min(parsedLimit, 100)
+        : 10;
 
-    if (rawLimit !== undefined) {
-      const parsedLimit = Number(rawLimit);
-
-      if (
-        Number.isSafeInteger(parsedLimit) &&
-        parsedLimit > 0
-      ) {
-        limit = Math.min(parsedLimit, 100);
-      }
-    }
-
-    const [mostBorrowed] = await pool.execute(
-      `
+    const [mostBorrowed] = await pool.execute(`
       SELECT
         b.id,
         b.title,
@@ -64,21 +56,23 @@ const getMostBorrowedReport = async (req, res, next) => {
       ORDER BY
         borrow_count DESC,
         b.title ASC
-      LIMIT ?
-      `,
-      [limit]
-    );
+    `);
+
+    // Apply limit in JavaScript instead of SQL
+    const limitedBooks = mostBorrowed.slice(0, limit);
 
     res.json({
       success: true,
-      data: mostBorrowed
+      data: limitedBooks
     });
 
   } catch (error) {
-    console.error("Most Borrowed Books Error:", error);
+    console.error("MOST BORROWED REPORT ERROR:", error);
     next(error);
   }
 };
+
+ 
 
 
 const getTransactionReport = async (req, res, next) => {
